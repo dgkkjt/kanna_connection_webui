@@ -87,8 +87,6 @@ const bindForm = reactive({
   account: "",
   password: "",
   viewer_id: "",
-  tw_mode: "transfer" as "transfer" | "direct",
-  transfer_code: "",
 });
 
 const systemNotificationSupported =
@@ -244,16 +242,9 @@ async function bindAccount() {
     };
     if (bindForm.platform === 2) {
       payload.viewer_id = Number(bindForm.viewer_id);
-      if (bindForm.tw_mode === "transfer") {
-        payload.transfer_code = bindForm.transfer_code;
-      } else {
-        payload.account = bindForm.account;
-        payload.password = bindForm.password;
-      }
-    } else {
-      payload.account = bindForm.account;
-      payload.password = bindForm.password;
     }
+    payload.account = bindForm.account;
+    payload.password = bindForm.password;
     await axios.post(pcr_account_api, payload, {
       withCredentials: true,
       headers: { "X-Game-Login-Confirmed": "yes" },
@@ -262,12 +253,10 @@ async function bindAccount() {
     bindForm.account = "";
     bindForm.password = "";
     bindForm.viewer_id = "";
-    bindForm.transfer_code = "";
     await loadUser();
   } catch (error) {
     if (error === "cancel" || error === "close") return;
     bindForm.password = "";
-    bindForm.transfer_code = "";
     apiError(error, "PCR账号绑定失败");
   } finally {
     binding.value = false;
@@ -644,43 +633,20 @@ onBeforeUnmount(() => userController?.abort());
                   </el-radio-group>
                 </el-form-item>
                 <template v-if="bindForm.platform === 2">
-                  <el-form-item label="绑定方式">
-                    <el-radio-group v-model="bindForm.tw_mode">
-                      <el-radio label="transfer">游戏ID + 引继码</el-radio>
-                      <el-radio label="direct">short_udid + udid</el-radio>
-                    </el-radio-group>
-                  </el-form-item>
                   <el-form-item label="游戏ID"
                     ><el-input v-model="bindForm.viewer_id" inputmode="numeric"
                   /></el-form-item>
-                  <el-form-item
-                    v-if="bindForm.tw_mode === 'transfer'"
-                    label="引继码"
-                  >
-                    <el-input
-                      v-model="bindForm.transfer_code"
-                      type="password"
-                      show-password
-                      autocomplete="new-password"
-                    />
-                  </el-form-item>
                 </template>
-                <template
-                  v-if="
-                    bindForm.platform !== 2 || bindForm.tw_mode === 'direct'
-                  "
-                >
-                  <el-form-item :label="accountLabel"
-                    ><el-input v-model="bindForm.account" autocomplete="off"
-                  /></el-form-item>
-                  <el-form-item :label="passwordLabel"
-                    ><el-input
-                      v-model="bindForm.password"
-                      type="password"
-                      show-password
-                      autocomplete="new-password"
-                  /></el-form-item>
-                </template>
+                <el-form-item :label="accountLabel"
+                  ><el-input v-model="bindForm.account" autocomplete="off"
+                /></el-form-item>
+                <el-form-item :label="passwordLabel"
+                  ><el-input
+                    v-model="bindForm.password"
+                    type="password"
+                    show-password
+                    autocomplete="new-password"
+                /></el-form-item>
                 <el-form-item
                   ><el-button
                     type="primary"

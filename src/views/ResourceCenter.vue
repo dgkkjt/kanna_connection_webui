@@ -66,13 +66,15 @@ async function loadUser() {
     user.value = response.data;
     selectedPlatform.value = response.data.accounts[0]?.platform ?? null;
     selectedGroupId.value = response.data.clan[0]?.group_id ?? null;
-    await loadUnits();
   } catch (error) {
     handleError(error, "账号信息加载失败");
   }
 }
 
+let requestNumber = 0;
 async function loadUnits() {
+  const current = ++requestNumber;
+  loading.value = false;
   if (selectedPlatform.value === null) {
     result.value = { units: [], page: 1, page_size: pageSize, total: 0, cache_name: "", cache_viewer_id: null };
     return;
@@ -84,17 +86,18 @@ async function loadUnits() {
     const response = await axios.get<GameUnitPage>(url, {
       withCredentials: true,
       params: {
+        platform: activeTab.value === "guild-support" ? undefined : selectedPlatform.value,
         search: appliedSearch.value || undefined,
         support_only: activeTab.value === "self-support" || undefined,
         page: page.value,
         page_size: pageSize,
       },
     });
-    result.value = response.data;
+    if (current === requestNumber) result.value = response.data;
   } catch (error) {
-    handleError(error, "角色数据加载失败");
+    if (current === requestNumber) handleError(error, "角色数据加载失败");
   } finally {
-    loading.value = false;
+    if (current === requestNumber) loading.value = false;
   }
 }
 
@@ -190,7 +193,12 @@ async function removeSupport(unit: GameUnitInfo) {
   }
 }
 
-watch(selectedPlatform, () => { page.value = 1; void loadUnits(); });
+watch(selectedPlatform, () => {
+  page.value = 1;
+  supportDialog.value = false;
+  result.value = { units: [], page: 1, page_size: pageSize, total: 0, cache_name: "", cache_viewer_id: null };
+  void loadUnits();
+});
 watch(selectedGroupId, () => { if (activeTab.value === "guild-support") { page.value = 1; void loadUnits(); } });
 onMounted(loadUser);
 </script>

@@ -31,6 +31,7 @@ export interface DetailReport {
   names: string[];
 }
 export interface NoticeForm {
+  sl_boss?: number;
   group_id: string;
   boss: number;
   notice_type: number;
@@ -40,6 +41,7 @@ export interface NoticeForm {
   user_id: number;
 }
 export interface SpecialNoticeForm {
+  id?: number;
   group_id: string;
   boss: number;
   notice_type: number;
@@ -54,6 +56,7 @@ export interface NoticeCounter {
   tree: SpecialNotice[];
 }
 export interface SpecialNotice {
+  id?: number;
   user_id: number;
   boss: number;
   lap: number;

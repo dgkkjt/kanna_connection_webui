@@ -11,7 +11,7 @@ server {
 
     # 去掉公开的 /kanna_connection/api 前缀，再转发给内部 FastAPI。
     location /kanna_connection/api/ {
-        proxy_pass http://127.0.0.1:12139/;
+        proxy_pass http://127.0.0.1:49173/;
         proxy_http_version 1.1;
 
         proxy_set_header Host $host;

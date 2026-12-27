@@ -48,7 +48,9 @@ axios
   })
   .catch((error: Error | AxiosError) => api_error_handle(error));
 
-const notice_delete = (index: number, row: SpecialNotice) => {
+const notice_delete = (row: SpecialNotice) => {
+  const records = table_data.value;
+  form.id = row.id;
   form.boss = row.boss;
   form.lap = row.lap;
   form.notice_type = notice_type.value;
@@ -59,7 +61,8 @@ const notice_delete = (index: number, row: SpecialNotice) => {
     })
     .then((response: AxiosResponse<string>) => {
       show_notice(response.data, "success");
-      table_data.value.splice(index, 1);
+      const index = records.indexOf(row);
+      if (index >= 0) records.splice(index, 1);
     })
     .catch((error: Error | AxiosError) => api_error_handle(error));
 };
@@ -215,7 +218,7 @@ initEventSource();
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="时间" sortable prop="date">
+            <el-table-column label="时间" sortable prop="time">
               <template #default="scope">
                 <div>
                   <span>{{ format_date(scope.row.time) }}</span>
@@ -227,7 +230,7 @@ initEventSource();
                 <el-button
                   size="small"
                   type="danger"
-                  @click="notice_delete(scope.$index, scope.row)"
+                  @click="notice_delete(scope.row)"
                   >删除</el-button
                 >
               </template>

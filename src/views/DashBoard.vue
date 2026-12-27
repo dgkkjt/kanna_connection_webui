@@ -39,7 +39,7 @@ const notice_option = [
   { type: 0, label1: "预约BOSS", label2: "取消预约 ", color: "primary" },
   { type: 1, label1: "  失误挂树 ", label2: " 取消挂树", color: "danger" },
   { type: 2, label1: "申请BOSS", label2: "取消申请 ", color: "success" },
-  { type: 5, label1: "    记录SL  ", label2: "  取消SL  ", color: "warning" },
+  { type: 5, label1: "    记录SL  ", label2: "", color: "warning" },
 ];
 function notice(type: number, _cancel: boolean = false) {
   cancel.value = _cancel;
@@ -199,6 +199,7 @@ initEventSource();
                       >
                       <el-button
                         :type="notice_data.color"
+                        v-if="notice_data.label2"
                         @click="notice(notice_data.type, true)"
                         style="width: 96px"
                         >{{ notice_data.label2 }}</el-button

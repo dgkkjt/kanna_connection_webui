@@ -20,7 +20,6 @@ const report_api = get_report_api(group_id);
 const dialog_visible = ref(false);
 const dao_type = ref("完整刀");
 const dao_id = ref(0);
-const dao_index = ref(0);
 
 var data = ref<ReportInfo>({
   user_id: "1791800364",
@@ -75,24 +74,26 @@ function close() {
 
 function confirm(type: string) {
   close();
+  const id = dao_id.value;
   axios
     .post(
       correct_dao_api,
-      { type: type, dao_id: dao_id.value, group_id: group_id },
+      { type: type, dao_id: id, group_id: group_id },
       { withCredentials: true }
     )
     .then((response: AxiosResponse<string>) => {
       show_notice(response.data, "success");
-      data.value.me[dao_index.value].type = type;
+      for (const row of [...data.value.me, ...data.value.detail]) {
+        if (row.dao_id === id) row.type = type;
+      }
     })
     .catch((error: Error | AxiosError) => api_error_handle(error));
 }
 
-function correct_dao(id: number, type: string, index: number) {
+function correct_dao(id: number, type: string) {
   dao_type.value = type;
   dialog_visible.value = true;
   dao_id.value = id;
-  dao_index.value = index;
 }
 
 function change_table(type: string) {
@@ -356,7 +357,7 @@ initEventSource();
                   :icon="Edit"
                   circle
                   @click="
-                    correct_dao(scope.row.dao_id, scope.row.type, scope.$index)
+                    correct_dao(scope.row.dao_id, scope.row.type)
                   "
                 />
               </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watchEffect } from "vue";
+import { computed } from "vue";
 
 const props = defineProps({
   imgUrl: {
@@ -35,7 +35,7 @@ function boss_percentage(percentage: any): string {
   return percentage.toFixed(2) + "%";
 }
 
-const dynamic_tags = reactive([
+const dynamic_tags = computed(() => [
   {
     name: "挑战",
     type: "warning",
@@ -58,11 +58,6 @@ const dynamic_tags = reactive([
   },
 ]);
 
-watchEffect(() => {
-  dynamic_tags[0].value = props.fighter;
-  dynamic_tags[1].value = props.subscribe;
-  dynamic_tags[2].value = props.tree;
-});
 </script>
 
 <template>

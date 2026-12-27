@@ -13,7 +13,7 @@
 
 ## 部署
 
-需要 Node.js 20、npm、已运行的 KCRR 后端，以及能够提供静态文件和反向代理的 Nginx。示例配置使用同一站点下的 `/kanna_connection/` 作为网页路径、`/kanna_connection/api/` 作为 API 路径。KCRR 默认在 `127.0.0.1:12139` 提供 API；如果你修改过后端监听地址或端口，也要同步修改 Nginx 配置。
+需要 Node.js 20、npm、已运行的 KCRR 后端，以及能够提供静态文件和反向代理的 Nginx。示例配置使用同一站点下的 `/kanna_connection/` 作为网页路径、`/kanna_connection/api/` 作为 API 路径。KCRR 默认在 `127.0.0.1:49173` 提供 API；如果你修改过后端监听地址或端口，也要同步修改 Nginx 配置。
 
 1. 构建前端：
 
@@ -30,7 +30,7 @@
 
 3. 在 KCRR 插件的 `setting.py` 中，将 `WebSetting.web_public_url` 设为实际可访问的网页地址，例如 `https://example.com/kanna_connection`。这样机器人发出的登录链接才会指向正确位置。使用 HTTPS 时，也应将 `WebSetting.cookie_secure` 设为 `True`。
 
-网页采用 Vue Router history 模式，直接打开或刷新子页面需要回退到 `index.html`；示例 Nginx 配置已包含此规则。网页和 API 应使用同一个站点，以便登录 Cookie 正常工作。不要把仅供内部使用的 `12139` API 端口直接暴露到公网。
+网页采用 Vue Router history 模式，直接打开或刷新子页面需要回退到 `index.html`；示例 Nginx 配置已包含此规则。网页和 API 应使用同一个站点，以便登录 Cookie 正常工作。不要把仅供内部使用的 `49173` API 端口直接暴露到公网。
 
 ## 登录
 
@@ -47,7 +47,7 @@ npm ci
 npm run dev
 ```
 
-开发服务器使用 `http://localhost:3141/kanna_connection/`，并把 `/kanna_connection/api` 请求代理到 `http://127.0.0.1:12139`。如果后端运行在其他地址，修改 `vite.config.ts` 中的代理目标。生产环境的 API 前缀可在构建前通过 `VITE_API_URL` 配置，默认值为 `/kanna_connection/api`；如需更改网页路径，还要同步修改 `vite.config.ts` 的 `base` 和 Nginx 路由。
+开发服务器使用 `http://localhost:3141/kanna_connection/`，并把 `/kanna_connection/api` 请求代理到 `http://127.0.0.1:49173`。如果后端运行在其他地址，修改 `vite.config.ts` 中的代理目标。生产环境的 API 前缀可在构建前通过 `VITE_API_URL` 配置，默认值为 `/kanna_connection/api`；如需更改网页路径，还要同步修改 `vite.config.ts` 的 `base` 和 Nginx 路由。
 
 ```sh
 npm run type-check   # 检查 TypeScript / Vue 类型

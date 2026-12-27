@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { reactive, ref } from "vue";
+import { reactive } from "vue";
 const form: NoticeForm = reactive({
   boss: 1,
   notice_type: 0,
@@ -33,6 +33,7 @@ export default {
       this.close();
       form.group_id = this.$props.group || "";
       form.notice_type = this.$props.type || 0;
+      form.sl_boss = form.notice_type === 5 ? form.boss : undefined;
       axios
         .post(this.$props.cancel ? delete_notice_api : notice_api, form, {
           withCredentials: true,
@@ -70,11 +71,13 @@ export default {
   <el-dialog
     :model-value="dialogVisible"
     :before-close="close"
+    @open="form.boss = type === 5 ? 0 : 1; form.lap = 0; form.text = ''"
     :title="cancel ? '取消通知' : '通知选项'"
   >
     <el-form :model="form">
       <el-form-item label="BOSS">
         <el-select v-model="form.boss">
+          <el-option v-if="type === 5" label="自动选择（多王时请指定）" :value="0" />
           <el-option
             v-for="number in 5"
             :label="number"
@@ -83,7 +86,7 @@ export default {
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="请输入周目（0为当前）" v-if="cancel == false">
+      <el-form-item label="请输入周目（0为当前）" v-if="!cancel && type === 0">
         <el-input v-model="form.lap" autocomplete="off" maxlength="3" />
       </el-form-item>
       <el-form-item label="请输入留言" v-if="cancel == false">
