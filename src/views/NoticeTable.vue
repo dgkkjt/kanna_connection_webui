@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, reactive, ref } from "vue";
+import { onUnmounted, ref } from "vue";
 import FootInfo from "@/components/FootInfo.vue";
 import SideMenu from "@/components/SideMenu.vue";
 import { useRoute, useRouter } from "vue-router";
@@ -20,14 +20,6 @@ const route = useRoute();
 const router = useRouter();
 const group_id = route.params.group_id as string;
 const notice_type = ref(0);
-
-const form: SpecialNoticeForm = reactive({
-  group_id: group_id,
-  boss: 1,
-  notice_type: 0,
-  lap: 0,
-  user_id: 0,
-});
 
 const data = ref<NoticeCounter>({
   priority: 0,
@@ -50,11 +42,14 @@ axios
 
 const notice_delete = (row: SpecialNotice) => {
   const records = table_data.value;
-  form.id = row.id;
-  form.boss = row.boss;
-  form.lap = row.lap;
-  form.notice_type = notice_type.value;
-  form.user_id = row.user_id;
+  const form: SpecialNoticeForm = {
+    group_id,
+    id: row.id,
+    boss: row.boss,
+    lap: row.lap,
+    notice_type: notice_type.value,
+    user_id: row.user_id,
+  };
   axios
     .post(delete_notice_api_special, form, {
       withCredentials: true,

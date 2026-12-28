@@ -30,37 +30,36 @@ export default {
       this.$emit("update:dialogVisible", false);
     },
     confirm(form: NoticeForm) {
+      const lap = String(form.lap).trim();
+      if (!/^\d{0,3}$/.test(lap)) {
+        show_notice("周目请填写 0 到 999 的整数，留空表示当前周目");
+        return;
+      }
+      const payload: NoticeForm = {
+        ...form,
+        lap: Number(lap),
+        group_id: this.$props.group || "",
+        notice_type: this.$props.type || 0,
+        sl_boss: this.$props.type === 5 ? form.boss : undefined,
+      };
       this.close();
-      form.group_id = this.$props.group || "";
-      form.notice_type = this.$props.type || 0;
-      form.sl_boss = form.notice_type === 5 ? form.boss : undefined;
       axios
-        .post(this.$props.cancel ? delete_notice_api : notice_api, form, {
+        .post(this.$props.cancel ? delete_notice_api : notice_api, payload, {
           withCredentials: true,
         })
         .then((response: AxiosResponse<string>) => {
           show_notice(response.data, "success");
         })
         .catch((error: Error | AxiosError) => {
-          // 错误处理
-          if (axios.isAxiosError(error)) {
-            // 服务器响应错误
-            if (error.response) {
-              show_notice(
-                "服务器错误: " +
-                  error.response.status +
-                  error.response.data.detail
-              );
-            } else {
-              // 无法接收服务器响应
-              show_notice(
-                "服务器错误并且无返回" + error.request || error.message
-              );
-            }
-          } else {
-            // 其他类型的错误
-            show_notice("其他错误" + error.message);
+          if (!axios.isAxiosError(error) || !error.response) {
+            show_notice(error.message || "网络请求失败");
+            return;
           }
+          const detail = error.response.data?.detail;
+          const message = Array.isArray(detail)
+            ? detail.map((item) => item.msg).filter(Boolean).join("，")
+            : detail;
+          show_notice(message || `请求失败（${error.response.status}）`);
         });
     },
   },

@@ -21,7 +21,10 @@ const search = ref("");
 const appliedSearch = ref("");
 const page = ref(1);
 const pageSize = 60;
-const result = ref<GameUnitPage>({ units: [], page: 1, page_size: pageSize, total: 0, cache_name: "", cache_viewer_id: null });
+function emptyPage(): GameUnitPage {
+  return { units: [], page: 1, page_size: pageSize, total: 0, cache_name: "", cache_viewer_id: null };
+}
+const result = ref(emptyPage());
 const supportDialog = ref(false);
 const supportUnit = ref<GameUnitInfo | null>(null);
 const supportMode = ref(2);
@@ -66,6 +69,9 @@ async function loadUser() {
     user.value = response.data;
     selectedPlatform.value = response.data.accounts[0]?.platform ?? null;
     selectedGroupId.value = response.data.clan[0]?.group_id ?? null;
+    if (selectedPlatform.value === null && selectedGroupId.value !== null) {
+      activeTab.value = "guild-support";
+    }
   } catch (error) {
     handleError(error, "账号信息加载失败");
   }
@@ -75,18 +81,18 @@ let requestNumber = 0;
 async function loadUnits() {
   const current = ++requestNumber;
   loading.value = false;
-  if (selectedPlatform.value === null) {
-    result.value = { units: [], page: 1, page_size: pageSize, total: 0, cache_name: "", cache_viewer_id: null };
+  const guild = activeTab.value === "guild-support";
+  if (guild ? selectedGroupId.value === null : selectedPlatform.value === null) {
+    result.value = emptyPage();
     return;
   }
-  if (activeTab.value === "guild-support" && selectedGroupId.value === null) return;
   loading.value = true;
   try {
-    const url = activeTab.value === "guild-support" ? get_group_supports_api(selectedGroupId.value!) : box_api;
+    const url = guild ? get_group_supports_api(selectedGroupId.value!) : box_api;
     const response = await axios.get<GameUnitPage>(url, {
       withCredentials: true,
       params: {
-        platform: activeTab.value === "guild-support" ? undefined : selectedPlatform.value,
+        platform: guild ? undefined : selectedPlatform.value,
         search: appliedSearch.value || undefined,
         support_only: activeTab.value === "self-support" || undefined,
         page: page.value,
@@ -107,12 +113,11 @@ async function applySearch() {
   await loadUnits();
 }
 
-async function changeTab(tab: "box" | "self-support" | "guild-support") {
-  activeTab.value = tab;
+function changeTab(tab: "box" | "self-support" | "guild-support") {
+  if (tab === activeTab.value) return;
   search.value = "";
   appliedSearch.value = "";
-  page.value = 1;
-  await loadUnits();
+  activeTab.value = tab;
 }
 
 async function refreshCache() {
@@ -193,13 +198,16 @@ async function removeSupport(unit: GameUnitInfo) {
   }
 }
 
-watch(selectedPlatform, () => {
-  page.value = 1;
-  supportDialog.value = false;
-  result.value = { units: [], page: 1, page_size: pageSize, total: 0, cache_name: "", cache_viewer_id: null };
-  void loadUnits();
-});
-watch(selectedGroupId, () => { if (activeTab.value === "guild-support") { page.value = 1; void loadUnits(); } });
+// Guild support belongs to the group. Only refresh actions use the selected account.
+watch(
+  [activeTab, () => activeTab.value === "guild-support" ? selectedGroupId.value : selectedPlatform.value],
+  () => {
+    page.value = 1;
+    supportDialog.value = false;
+    result.value = emptyPage();
+    void loadUnits();
+  }
+);
 onMounted(loadUser);
 </script>
 
@@ -208,17 +216,17 @@ onMounted(loadUser);
     <header class="resource-header">
       <button type="button" class="back" @click="router.push('/home')"><el-icon><ArrowLeft /></el-icon>返回首页</button>
       <div><span class="eyebrow">ROSTER & SUPPORT</span><h1>BOX／助战浏览器</h1><p>查看角色养成与助战缓存，也可以管理自己的三个助战区域。</p></div>
-      <el-select v-model="selectedPlatform" class="account-select" placeholder="选择PCR账号">
+      <el-select v-if="accounts.length" v-model="selectedPlatform" class="account-select" placeholder="选择PCR账号">
         <el-option v-for="account in accounts" :key="account.platform" :value="account.platform" :label="`${account.name || account.viewer_id || '未命名'} · ${platformName(account.platform)}`" />
       </el-select>
     </header>
 
     <main class="resource-shell">
-      <el-empty v-if="!accounts.length" description="请先在“我的”中绑定PCR账号"><el-button type="primary" @click="router.push('/usercenter?tab=pcr')">去绑定账号</el-button></el-empty>
+      <el-empty v-if="!accounts.length && !clans.length" description="请先在“我的”中绑定PCR账号"><el-button type="primary" @click="router.push('/usercenter?tab=pcr')">去绑定账号</el-button></el-empty>
       <template v-else>
         <nav class="resource-tabs">
-          <button :class="{ active: activeTab === 'box' }" @click="changeTab('box')"><el-icon><Grid /></el-icon>我的 BOX</button>
-          <button :class="{ active: activeTab === 'self-support' }" @click="changeTab('self-support')"><el-icon><Upload /></el-icon>我的助战</button>
+          <button v-if="accounts.length" :class="{ active: activeTab === 'box' }" @click="changeTab('box')"><el-icon><Grid /></el-icon>我的 BOX</button>
+          <button v-if="accounts.length" :class="{ active: activeTab === 'self-support' }" @click="changeTab('self-support')"><el-icon><Upload /></el-icon>我的助战</button>
           <button :class="{ active: activeTab === 'guild-support' }" @click="changeTab('guild-support')"><el-icon><Connection /></el-icon>公会助战</button>
         </nav>
 
@@ -228,7 +236,8 @@ onMounted(loadUser);
             <el-select v-if="activeTab === 'guild-support'" v-model="selectedGroupId" placeholder="选择公会"><el-option v-for="clan in clans" :key="clan.group_id" :value="clan.group_id" :label="clan.group_name" /></el-select>
             <el-input v-model="search" clearable placeholder="角色名、别称、ID或玩家名" @keyup.enter="applySearch"><template #prefix><el-icon><Search /></el-icon></template></el-input>
             <el-button @click="applySearch">查询</el-button>
-            <el-button :icon="Refresh" :loading="refreshing" @click="refreshCache">刷新缓存</el-button>
+            <el-button v-if="accounts.length" :icon="Refresh" :loading="refreshing" @click="refreshCache">刷新缓存</el-button>
+            <el-button v-else @click="router.push('/usercenter?tab=pcr')">绑定账号后可刷新</el-button>
           </div>
         </section>
 
@@ -255,7 +264,7 @@ onMounted(loadUser);
             <el-button v-if="activeTab === 'box'" size="small" plain type="primary" @click="openSupport(unit)">挂助战</el-button>
             <p v-if="unit.special_attribute" class="bonus">{{ unit.special_attribute }}</p>
           </article>
-          <el-empty v-if="!loading && !result.units.length" description="暂无缓存数据，请点击刷新缓存" />
+          <el-empty v-if="!loading && !result.units.length" :description="accounts.length ? '暂无缓存数据，请点击刷新缓存' : '暂无公会助战缓存，请联系已绑定账号的成员刷新'" />
         </section>
         <el-pagination v-if="result.total > pageSize" v-model:current-page="page" :page-size="pageSize" :total="result.total" layout="prev, pager, next" @current-change="loadUnits" />
       </template>
