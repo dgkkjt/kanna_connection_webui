@@ -325,6 +325,8 @@ export interface ClanOperationsResponse {
   role: string;
   role_level: number;
   can_operate: boolean;
+  can_start_monitor?: boolean;
+  can_use_any_account?: boolean;
   monitor: MonitorStateInfo;
   accounts: OperationAccountInfo[];
   kpis: KpiInfo[];

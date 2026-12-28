@@ -257,7 +257,7 @@ onMounted(loadInitial);
 
       <section v-else-if="selectedSource && !selectedSource.monitored" class="monitor-gate">
         <el-icon><VideoPlay /></el-icon>
-        <div><span class="eyebrow">MANUAL LOGIN REQUIRED</span><h2>该账号尚未挂竞技场监控</h2><p>页面不会自动登录游戏。只有你手动确认后才会登录并持续监控；启动后，同场用户可以直接共享查看。</p></div>
+        <div><span class="eyebrow">MANUAL LOGIN REQUIRED</span><h2>该账号尚未挂竞技场监控</h2><p>网页启动的监控仅本人可见。要与群成员共享，请在 QQ 群发送「#竞技场监控」。</p></div>
         <el-button v-if="selectedSource.own" type="primary" size="large" :loading="monitorLoading" @click="startMonitor">确认并启动监控</el-button>
       </section>
 

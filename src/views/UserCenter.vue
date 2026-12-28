@@ -120,9 +120,9 @@ const notificationEventOptions = [
   { label: "系统与安全通知", value: "system" },
 ];
 const accessOptions = [
-  { label: "仅自己", value: 0, tip: "只有账号所有者可以触发登录操作" },
+  { label: "仅自己", value: 0, tip: "普通成员和群管理均不可借用" },
   { label: "公会管理", value: 1, tip: "账号所有者和公会管理可触发" },
-  { label: "任何成员", value: 2, tip: "公会成员都可触发，请谨慎选择" },
+  { label: "任何成员", value: 2, tip: "QQ 群成员可触发，网页借号仍需管理权限" },
 ];
 const accountLabel = computed(() =>
   bindForm.platform === 0
@@ -561,7 +561,7 @@ onBeforeUnmount(() => userController?.abort());
                 <span class="eyebrow">GAME ACCOUNTS</span>
                 <h2>PCR账号与触发权限</h2>
               </div>
-              <p>绑定、查看并控制其他成员能否触发你的游戏账号。</p>
+              <p>触发权限适用于普通成员和群管理。机器人超管可以通过网页跨群借用账号启动出刀监控，包括设为“仅自己”的账号。</p>
             </div>
 
             <div v-if="data.accounts.length" class="game-account-list">

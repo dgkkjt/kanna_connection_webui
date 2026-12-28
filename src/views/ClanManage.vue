@@ -60,6 +60,35 @@ const management = ref<ClanManagementResponse | null>(null);
 const operations = ref<ClanOperationsResponse | null>(null);
 const analytics = ref<ClanAnalyticsResponse | null>(null);
 const selectedAccount = ref("");
+const customOwner = ref("");
+const customPlatform = ref(0);
+const canStart = computed(() =>
+  operations.value?.can_start_monitor ?? operations.value?.can_operate ?? false
+);
+const manualAccount = computed(() =>
+  operations.value?.can_use_any_account && selectedAccount.value === "custom"
+);
+const monitorTarget = computed(() => {
+  if (!canStart.value || operations.value?.monitor.running) return null;
+  if (manualAccount.value) {
+    const qq = customOwner.value.trim();
+    if (!/^[1-9][0-9]*$/.test(qq) || !Number.isSafeInteger(Number(qq))) return null;
+    return { account_user_id: Number(qq), platform: customPlatform.value };
+  }
+  const account = operations.value?.accounts.find(
+    (a) => `${a.user_id}:${a.platform}` === selectedAccount.value
+  );
+  return account ? { account_user_id: account.user_id, platform: account.platform } : null;
+});
+const monitorHint = computed(() => {
+  if (operations.value?.can_use_any_account)
+    return "超管可按 QQ 号跨群指定账号，包括触发权限为 0 的账号。";
+  if (operations.value?.can_operate)
+    return "可使用自己的账号或本群成员已授权的账号。";
+  return canStart.value
+    ? "可以用自己的账号启动监控。停止监控请联系工头或群管理。"
+    : "请先在个人中心绑定 PCR 账号。";
+});
 const kpiForm = ref({ pcrid: "", bonus: 0 });
 let refreshTimer: number | null = null;
 let groupSearchTimer: number | null = null;
@@ -217,6 +246,8 @@ async function selectGroup(groupId: number, updateRoute = true) {
   operations.value = null;
   analytics.value = null;
   selectedAccount.value = "";
+  customOwner.value = "";
+  customPlatform.value = 0;
   if (updateRoute) {
     await router.replace({
       path: "/clans",
@@ -280,9 +311,13 @@ async function loadCurrentTab(background = false) {
       ).data;
       if (requestId !== contentRequestId) return;
       operations.value = response;
-      if (!selectedAccount.value && response.accounts.length) {
-        const account = response.accounts[0];
-        selectedAccount.value = `${account.user_id}:${account.platform}`;
+      if (!manualAccount.value && !response.accounts.some(
+        (a) => `${a.user_id}:${a.platform}` === selectedAccount.value
+      )) {
+        const first = response.accounts[0];
+        selectedAccount.value = first
+          ? `${first.user_id}:${first.platform}`
+          : response.can_use_any_account ? "custom" : "";
       }
     } else if (activeTab.value === "analytics") {
       const response = (
@@ -363,13 +398,12 @@ async function setMemberRole(
 }
 
 async function startMonitor() {
-  if (!selectedGroupId.value || !selectedAccount.value) return;
-  const [accountUserId, platform] = selectedAccount.value
-    .split(":")
-    .map(Number);
+  const groupId = selectedGroupId.value;
+  const target = monitorTarget.value;
+  if (!groupId || !target) return;
   try {
     await ElMessageBox.confirm(
-      "启动出刀监控会登录所选PCR账号，并可能顶掉正在运行的游戏客户端。确认继续吗？",
+      `将使用 QQ ${target.account_user_id} 绑定的${platformName(target.platform)}账号，在群 ${groupId} 启动出刀监控。登录可能使该账号的游戏客户端掉线，确认继续吗？`,
       "确认登录并启动监控",
       {
         type: "warning",
@@ -377,10 +411,11 @@ async function startMonitor() {
         cancelButtonText: "取消",
       }
     );
+    if (groupId !== selectedGroupId.value || operations.value?.monitor.running) return;
     actionLoading.value = "monitor";
     const response = await axios.post(
-      get_group_monitor_api(selectedGroupId.value, "start"),
-      { account_user_id: accountUserId, platform },
+      get_group_monitor_api(groupId, "start"),
+      target,
       {
         withCredentials: true,
         headers: { "X-Game-Login-Confirmed": "yes" },
@@ -816,14 +851,19 @@ onBeforeUnmount(() => {
                   <el-icon><Connection /></el-icon>
                   <div>
                     <h3>出刀监控</h3>
-                    <p>选择允许管理触发的PCR账号启动监控。</p>
+                    <p>{{ monitorHint }}</p>
                   </div>
                 </div>
                 <el-select
                   v-model="selectedAccount"
                   placeholder="选择监控账号"
-                  :disabled="!operations.can_operate"
+                  :disabled="!canStart || operations.monitor.running"
                 >
+                  <el-option
+                    v-if="operations.can_use_any_account"
+                    label="按 QQ 号指定账号（可跨群）"
+                    value="custom"
+                  />
                   <el-option
                     v-for="account in operations.accounts"
                     :key="`${account.user_id}:${account.platform}`"
@@ -833,6 +873,22 @@ onBeforeUnmount(() => {
                     :value="`${account.user_id}:${account.platform}`"
                   />
                 </el-select>
+                <div v-if="manualAccount && !operations.monitor.running" class="custom-account">
+                  <el-input
+                    v-model="customOwner"
+                    inputmode="numeric"
+                    placeholder="账号所有者的 QQ 号"
+                    aria-label="账号所有者的 QQ 号"
+                  />
+                  <el-select v-model="customPlatform" aria-label="游戏平台">
+                    <el-option
+                      v-for="platform in [0, 1, 2]"
+                      :key="platform"
+                      :label="platformName(platform)"
+                      :value="platform"
+                    />
+                  </el-select>
+                </div>
                 <div class="monitor-facts">
                   <span>循环编号 {{ operations.monitor.loop_num }}</span
                   ><span>错误 {{ operations.monitor.error_count }} 次</span
@@ -844,7 +900,7 @@ onBeforeUnmount(() => {
                   <el-button
                     v-if="!operations.monitor.running"
                     type="primary"
-                    :disabled="!operations.can_operate || !selectedAccount"
+                    :disabled="!monitorTarget"
                     :loading="actionLoading === 'monitor'"
                     @click="startMonitor"
                     >启动监控</el-button
@@ -1438,6 +1494,12 @@ onBeforeUnmount(() => {
     color: #969daf;
     font-size: 12px;
   }
+}
+.custom-account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 105px;
+  gap: 8px;
+  margin-top: 8px;
 }
 .monitor-panel .el-select {
   width: 100%;
