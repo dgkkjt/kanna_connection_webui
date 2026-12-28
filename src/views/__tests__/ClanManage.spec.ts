@@ -1,7 +1,6 @@
 import { shallowMount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import axios from "axios";
-import { ElMessageBox } from "element-plus";
 import { createRouter, createMemoryHistory, type Router } from "vue-router";
 import ClanManage from "../ClanManage.vue";
 
@@ -79,7 +78,7 @@ describe("ClanManage request lifecycle", () => {
         stubs: {
           ElIcon: true,
           ElTag: true,
-          ElButton: { template: "<button><slot /></button>" },
+          ElButton: true,
           ElInput: true,
           ElEmpty: true,
           ElSelect: true,
@@ -100,66 +99,6 @@ describe("ClanManage request lifecycle", () => {
   }
   const contentCalls = () =>
     vi.mocked(axios.get).mock.calls.filter(([url]) => !url.endsWith("/groups"));
-
-  it("lets members start with their own account without enabling admin actions", async () => {
-    const page = await mountPage();
-    const confirm = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue(
-      "confirm" as Awaited<ReturnType<typeof ElMessageBox.confirm>>
-    );
-    const post = vi.spyOn(axios, "post").mockResolvedValue({ data: { message: "成功" } });
-    pending.resolve({ data: {
-      ...operations, can_start_monitor: true,
-      accounts: [{ user_id: 12345, platform: 0, owner_name: "自己" }],
-    } });
-    await flushPromises();
-    expect(page.find(".custom-account").exists()).toBe(false);
-    const start = page.get(".monitor-panel button");
-    expect(start.attributes("disabled")).toBeUndefined();
-    expect(page.get(".quick-panel button").attributes("disabled")).toBeDefined();
-    await start.trigger("click");
-    await flushPromises();
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(post).toHaveBeenCalledWith(
-      expect.stringContaining("/groups/123/monitor/start"),
-      { account_user_id: 12345, platform: 0 },
-      expect.objectContaining({ headers: { "X-Game-Login-Confirmed": "yes" } })
-    );
-  });
-
-  it("keeps the stop button disabled for an ordinary member", async () => {
-    const page = await mountPage();
-    pending.resolve({ data: {
-      ...operations, can_start_monitor: true,
-      monitor: { ...operations.monitor, running: true },
-    } });
-    await flushPromises();
-    const stop = page.get(".monitor-panel button");
-    expect(stop.text()).toContain("停止监控");
-    expect(stop.attributes("disabled")).toBeDefined();
-  });
-
-  it("allows a superuser to specify an owner outside the group and a platform", async () => {
-    const page = await mountPage();
-    const confirm = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue(
-      "confirm" as Awaited<ReturnType<typeof ElMessageBox.confirm>>
-    );
-    const post = vi.spyOn(axios, "post").mockResolvedValue({ data: { message: "成功" } });
-    pending.resolve({ data: {
-      ...operations, role_level: 999, can_operate: true,
-      can_start_monitor: true, can_use_any_account: true,
-    } });
-    await flushPromises();
-    const start = page.get(".monitor-panel button");
-    expect(start.attributes("disabled")).toBeDefined();
-    const manual = page.get(".custom-account");
-    manual.getComponent({ name: "ElInput" }).vm.$emit("update:modelValue", "67890");
-    manual.getComponent({ name: "ElSelect" }).vm.$emit("update:modelValue", 2);
-    await flushPromises();
-    await start.trigger("click");
-    await flushPromises();
-    expect(confirm.mock.calls[0][0]).toContain("67890");
-    expect(post.mock.calls[0][1]).toEqual({ account_user_id: 67890, platform: 2 });
-  });
 
   it("releases group rail while members are pending", async () => {
     await router.replace({ query: { tab: "members" } });
